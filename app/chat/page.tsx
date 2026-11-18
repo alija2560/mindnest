@@ -1023,7 +1023,7 @@ export default function ChatPage() {
           </div>
         </div>
 
-        {/* بخش ارسال پیام (تکست‌آریا با قابلیت باز شدن به سطر بعد + دکمه ارسال در کنار میکروفون) */}
+        {/* بخش ارسال پیام */}
         <div className={`p-3 md:p-4 ${isDark ? "bg-slate-900/90 border-slate-800" : "bg-white/90 border-slate-200"} border-t backdrop-blur-xl shrink-0`}>
           <form onSubmit={handleSubmit} className="max-w-3xl mx-auto flex flex-col gap-2">
             

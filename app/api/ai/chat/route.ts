@@ -129,20 +129,29 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // 🛡️ حذف خودکار پیام‌های قدیمی‌تر از ۷ روزِ کاربر جهت حفظ حریم خصوصی
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+  
 
-    await prisma.message.deleteMany({
-      where: {
-        conversation: {
+    // 🛡️ حذف خودکار پیام‌های قدیمی‌تر از ۷ روزِ کاربر جهت حفظ حریم خصوصی
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+  try {
+  await prisma.message.deleteMany({
+    where: {
+      createdAt: {
+        lt: sevenDaysAgo,
+      },
+      conversation: {
+        is: {
           userId: userId,
         },
-        createdAt: {
-          lt: sevenDaysAgo,
-        },
       },
-    }).catch(() => null);
+    },
+  });
+  } catch (err) {
+    console.error("Auto-delete cleanup error:", err);
+  }
+    
 
     const { searchParams } = new URL(req.url);
     const conversationId = searchParams.get("conversationId");
