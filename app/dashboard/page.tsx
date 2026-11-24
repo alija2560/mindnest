@@ -120,7 +120,7 @@ export default async function DashboardPage() {
       }).catch(() => []);
 
   return (
-    <div dir={currentLang === 'fa' ? 'rtl' : 'ltr'} className="min-h-screen bg-[#06080d] text-slate-100 font-sans p-3 sm:p-5 md:p-8 selection:bg-teal-500 selection:text-slate-950 relative overflow-x-hidden">
+    <div dir={isFa ? 'rtl' : 'ltr'} className="min-h-screen bg-[#06080d] text-slate-100 font-sans p-3 sm:p-5 md:p-8 selection:bg-teal-500 selection:text-slate-950 relative overflow-x-hidden">
 
       {/* نورپردازی پس‌زمینه */}
       <div className={`absolute top-0 right-1/4 w-[300px] sm:w-[500px] h-[250px] sm:h-[350px] ${isAdmin ? 'bg-indigo-500/10' : 'bg-teal-500/5'} blur-[120px] pointer-events-none rounded-full`}></div>
@@ -131,14 +131,14 @@ export default async function DashboardPage() {
         {/* هدر ریسپانسیو */}
         <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-900/60 backdrop-blur-2xl border border-slate-800/80 px-4 sm:px-6 py-4 rounded-3xl shadow-2xl">
           <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0">
               <div className="relative group shrink-0">
                 <div className={`absolute -inset-1 bg-gradient-to-r ${isAdmin ? 'from-indigo-500 to-teal-500' : 'from-teal-500 to-emerald-500'} rounded-2xl blur opacity-30`}></div>
                 <div className="relative bg-slate-950 p-2.5 rounded-2xl border border-slate-800 shadow-inner">
                   <NavaLogo className="w-7 h-7 sm:w-8 sm:h-8 drop-shadow-md" />
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="font-extrabold text-slate-100 text-xs sm:text-sm tracking-wide">
                     {isAdmin ? t("adminTitle") : t("dashboardTitle")}
@@ -147,14 +147,14 @@ export default async function DashboardPage() {
                     {isAdmin ? "Admin" : "Pro v2.5"}
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate max-w-[200px] sm:max-w-none">
+                <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate max-w-[180px] sm:max-w-none">
                   {t("welcome")} <span className={`${isAdmin ? 'text-indigo-400' : 'text-teal-400'} font-medium`}>{user?.name || "User"}</span> {t("welcomeSuffix")}
                 </p>
               </div>
             </div>
 
             {/* سوییچ زبان در موبایل (بالا سمت چپ/راست) */}
-            <div className="sm:hidden">
+            <div className="sm:hidden shrink-0">
               <LanguageSwitcher />
             </div>
           </div>
@@ -166,9 +166,9 @@ export default async function DashboardPage() {
 
             <Link
               href="/profile"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 hover:text-teal-400 transition-all shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 hover:text-teal-400 transition-all shadow-sm whitespace-nowrap"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 shrink-0">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
               </svg>
               <span>{t("profile")}</span>
@@ -189,9 +189,9 @@ export default async function DashboardPage() {
             >
               <button
                 type="submit"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-red-500/10 border border-slate-800 hover:border-red-500/30 text-xs text-slate-300 hover:text-red-400 transition-all cursor-pointer shadow-sm"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-red-500/10 border border-slate-800 hover:border-red-500/30 text-xs text-slate-300 hover:text-red-400 transition-all cursor-pointer shadow-sm whitespace-nowrap"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-4 h-4 rotate-180">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className={`w-4 h-4 shrink-0 ${isFa ? "rotate-180" : ""}`}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
                 </svg>
                 <span>{t("logout")}</span>
@@ -201,7 +201,7 @@ export default async function DashboardPage() {
         </header>
 
         {/* بِنْتُو گرید ریسپانسیو */}
-        <main className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5">
+        <main className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-stretch">
 
           {/* کارت هیرو */}
           <div className="md:col-span-7 bg-gradient-to-br from-slate-900 via-slate-900/80 to-slate-950 border border-slate-800/80 p-5 sm:p-7 rounded-3xl shadow-2xl relative overflow-hidden flex flex-col justify-between group backdrop-blur-xl">
@@ -225,7 +225,7 @@ export default async function DashboardPage() {
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-teal-500 to-emerald-400 hover:from-teal-400 hover:to-emerald-300 text-slate-950 font-bold px-5 py-3 rounded-2xl transition-all shadow-lg shadow-teal-500/20 text-xs"
               >
                 <span>{t("chatButton")}</span>
-                <span>←</span>
+                <span>{isFa ? "←" : "→"}</span>
               </Link>
             </div>
           </div>
@@ -301,7 +301,7 @@ export default async function DashboardPage() {
                 className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-medium"
               >
                 <span>{t("viewSubscriptions")}</span>
-                <span>←</span>
+                <span>{isFa ? "←" : "→"}</span>
               </Link>
             </div>
           </div>
@@ -379,12 +379,12 @@ export default async function DashboardPage() {
           </div>
 
           {/* دانلود و نصب اپلیکیشن اندروید و iOS */}
-          <div className="md:col-span-12 bg-gradient-to-r from-teal-950/50 via-slate-900/90 to-slate-900/90 backdrop-blur-xl border border-teal-500/25 p-5 sm:p-6 rounded-3xl shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="md:col-span-12 bg-gradient-to-r from-teal-950/50 via-slate-900/90 to-slate-900/90 backdrop-blur-xl border border-teal-500/25 p-4 sm:p-6 rounded-3xl shadow-2xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-3.5">
               <div className="p-3 bg-teal-500/15 border border-teal-500/30 text-teal-400 rounded-2xl text-xl shrink-0">
                 📲
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-sm sm:text-base font-extrabold text-slate-100">
                     {isFa ? "اپلیکیشن موبایل نوا را نصب کنید" : "Install the Nava Mobile App"}
@@ -401,18 +401,19 @@ export default async function DashboardPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end shrink-0">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
               <a
                 href={ANDROID_APP_URL}
                 download
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 hover:text-emerald-200 text-xs font-bold transition-all"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 hover:text-emerald-200 text-xs font-bold whitespace-nowrap transition-all"
               >
                 <span>🤖</span>
                 <span>{isFa ? "نصب اپلیکیشن اندروید" : "Install for Android"}</span>
               </a>
               <a
                 href={IOS_APP_URL}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold transition-all"
+                download
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold whitespace-nowrap transition-all"
               >
                 <span></span>
                 <span>{isFa ? "نصب اپلیکیشن iOS" : "Install for iOS"}</span>
@@ -455,7 +456,7 @@ export default async function DashboardPage() {
                   >
                     <button
                       type="submit"
-                      className="w-full text-right bg-slate-950/60 p-3 sm:p-3.5 rounded-2xl border border-slate-800/80 hover:border-teal-500/40 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 group shadow-inner cursor-pointer"
+                      className={`w-full ${isFa ? "text-right" : "text-left"} bg-slate-950/60 p-3 sm:p-3.5 rounded-2xl border border-slate-800/80 hover:border-teal-500/40 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 group shadow-inner cursor-pointer`}
                     >
                       <div className="space-y-1 overflow-hidden w-full sm:w-auto">
                         {isAdmin && (
