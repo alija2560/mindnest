@@ -439,7 +439,7 @@ export async function POST(req: Request) {
       orderBy: { createdAt: "asc" },
     });
 
-    const previousMessages = allMessages.slice(-4);
+    const previousMessages = allMessages.slice(-15);
     const systemPromptText = getSystemPrompt(userTone);
 
     const formattedMessages: FormattedChatMessage[] = [
