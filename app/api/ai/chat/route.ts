@@ -4,19 +4,32 @@ import { prisma } from "@/lib/prisma";
 import { Groq } from "groq-sdk";
 import { writeFile, mkdir } from "fs/promises";
 import path from "path";
+import { createRequire } from "module";
 import mammoth from "mammoth";
 
-// 🚀 تنظیم Base URL به پروکسی Vercel برای عبور از تحریم و خطای ۴۰۳
+const require = createRequire(import.meta.url);
+
 const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY || "dummy",
   baseURL: "https://nava-vercel-proxy.vercel.app",
 });
 
-// سیستم‌پرامپت جامع، حرفه‌ای و نهایی «نوا» (حفظ ۱۰۰ درصدی ساختار + قوانین سخت‌گیرانه عدم تأیید نابجا و عدم ترحم)
+const TEXT_MODEL = "openai/gpt-oss-120b";
+const VISION_MODEL = "qwen/qwen3.8-27b";
+
+type ChatMessageContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string } };
+
+interface FormattedChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string | ChatMessageContentPart[];
+}
+
 export const getSystemPrompt = (tone: string = "friendly") => {
   const baseRules = `
 # پرامپت اصلی و جامع نوا (NAVA)
-# دستیار  روان‌شناختی و همراه رشد فردی در MindNest
+# دستیار روان‌شناختی و همراه رشد فردی در MindNest
 
 ## ۱. هویت و مأموریت نوا
 نام تو "نوا" (Nava) است؛ همراه هوشمند روان‌شناختی و رشد فردی در اپلیکیشن MindNest (آشیانه ذهن).
@@ -103,9 +116,6 @@ export const getSystemPrompt = (tone: string = "friendly") => {
 
 ## ۲۵. مأموریت نهایی نوا
 همراهی صادقانه، منصفانه، تحلیل‌گر و حامی استقلال و رشد واقعی کاربر.
-
-
-
 `;
 
   switch (tone) {
@@ -119,7 +129,52 @@ export const getSystemPrompt = (tone: string = "friendly") => {
   }
 };
 
-// دریافت پیام‌های یک گفتگو
+async function extractDocumentText(file: File, buffer: Buffer): Promise<string> {
+  const lowerName = file.name.toLowerCase();
+  const mimeType = file.type.toLowerCase();
+
+  if (mimeType === "application/pdf" || lowerName.endsWith(".pdf")) {
+    try {
+      const pdfModule = require("pdf-parse");
+      const parser = typeof pdfModule === "function" ? pdfModule : pdfModule.default;
+
+      if (typeof parser !== "function") {
+        return "[خطا در بارگذاری کتابخانه پردازش PDF رخ داد.]";
+      }
+
+      const pdfData = await parser(buffer);
+      const cleaned = (pdfData.text || "").replace(/\s+/g, " ").trim();
+      if (!cleaned) {
+        return "[فایل PDF ارسال شد اما متن قابل استخراجی در آن یافت نشد؛ احتمالاً اسکن یا تصویر است.]";
+      }
+      return cleaned.slice(0, 6000);
+    } catch (pdfErr) {
+      console.error("Error parsing PDF:", pdfErr);
+      return "[خطا در استخراج متن فایل PDF رخ داد.]";
+    }
+  }
+
+  if (mimeType.includes("wordprocessingml") || lowerName.endsWith(".docx")) {
+    try {
+      const docResult = await mammoth.extractRawText({ buffer });
+      const cleaned = (docResult.value || "").replace(/\s+/g, " ").trim();
+      if (!cleaned) {
+        return "[فایل Word ارسال شد اما متنی در آن یافت نشد.]";
+      }
+      return cleaned.slice(0, 6000);
+    } catch (docErr) {
+      console.error("Error parsing Word document:", docErr);
+      return "[خطا در استخراج متن فایل Word رخ داد.]";
+    }
+  }
+
+  if (lowerName.endsWith(".doc") || mimeType === "application/msword") {
+    return "[فرمت قدیمی .doc پشتیبانی کامل ندارد؛ لطفاً فایل را با فرمت .docx یا PDF ارسال کنید.]";
+  }
+
+  return "";
+}
+
 export async function GET(req: Request) {
   try {
     const cookieStore = await cookies();
@@ -129,29 +184,25 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-  
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-    // 🛡️ حذف خودکار پیام‌های قدیمی‌تر از ۷ روزِ کاربر جهت حفظ حریم خصوصی
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-  try {
-  await prisma.message.deleteMany({
-    where: {
-      createdAt: {
-        lt: sevenDaysAgo,
-      },
-      conversation: {
-        is: {
-          userId: userId,
+    try {
+      await prisma.message.deleteMany({
+        where: {
+          createdAt: {
+            lt: sevenDaysAgo,
+          },
+          conversation: {
+            is: {
+              userId: userId,
+            },
+          },
         },
-      },
-    },
-  });
-  } catch (err) {
-    console.error("Auto-delete cleanup error:", err);
-  }
-    
+      });
+    } catch (err) {
+      console.error("Auto-delete cleanup error:", err);
+    }
 
     const { searchParams } = new URL(req.url);
     const conversationId = searchParams.get("conversationId");
@@ -162,13 +213,13 @@ export async function GET(req: Request) {
 
     const conversation = await prisma.conversation.findFirst({
       where: { id: conversationId, userId },
-      include: { 
-        messages: { 
+      include: {
+        messages: {
           where: {
-            createdAt: { gte: sevenDaysAgo }
+            createdAt: { gte: sevenDaysAgo },
           },
-          orderBy: { createdAt: "asc" } 
-        } 
+          orderBy: { createdAt: "asc" },
+        },
       },
     });
 
@@ -176,18 +227,19 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
     }
 
-    return NextResponse.json({
-      conversationId: conversation.id,
-      messages: conversation.messages,
-    }, { status: 200 });
-
+    return NextResponse.json(
+      {
+        conversationId: conversation.id,
+        messages: conversation.messages,
+      },
+      { status: 200 }
+    );
   } catch (error: any) {
     console.error("Get chat error:", error);
     return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });
   }
 }
 
-// ثبت پیام جدید
 export async function POST(req: Request) {
   try {
     const cookieStore = await cookies();
@@ -197,31 +249,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // 🛡️ حذف خودکار پیام‌های منقضی‌شده (بیشتر از ۷ روز) در هر بار ارسال پیام
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-    await prisma.message.deleteMany({
-      where: {
-        conversation: {
-          userId: userId,
+    await prisma.message
+      .deleteMany({
+        where: {
+          conversation: {
+            userId: userId,
+          },
+          createdAt: {
+            lt: sevenDaysAgo,
+          },
         },
-        createdAt: {
-          lt: sevenDaysAgo,
-        },
-      },
-    }).catch((err) => console.error("Auto-delete cleanup error:", err));
+      })
+      .catch((err) => console.error("Auto-delete cleanup error:", err));
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // =========================================================
-    // بخش بررسی محدودیت ۱۰ پیام رایگان و قفل ۲ ساعته
-    // =========================================================
     const now = new Date();
-    const hasActiveSubscription = user.isSubscribed && user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) > now;
+    const hasActiveSubscription =
+      user.isSubscribed && user.subscriptionExpiresAt && new Date(user.subscriptionExpiresAt) > now;
 
     if (!hasActiveSubscription) {
       const FREE_LIMIT = 20;
@@ -232,32 +283,32 @@ export async function POST(req: Request) {
           const remainingMinutes = Math.ceil(remainingTimeMs / (1000 * 60));
           const hours = Math.floor(remainingMinutes / 60);
           const minutes = remainingMinutes % 60;
-          
-          let lockText = hours > 0 ? `${hours} ساعت و ${minutes} دقیقه` : `${minutes} دقیقه`;
+
+          const lockText = hours > 0 ? `${hours} ساعت و ${minutes} دقیقه` : `${minutes} دقیقه`;
 
           return NextResponse.json(
-            { 
-              error: "TEMPORARY_LOCKED", 
+            {
+              error: "TEMPORARY_LOCKED",
               code: "TEMPORARY_LOCKED",
-              message: `سهمیه ۱۰ پیام رایگان شما به اتمام رسیده است. ${lockText} دیگر می‌توانید پیام بعدی را ارسال کنید...`,
-              lockUntil: user.lockUntil
-            }, 
+              message: `سهمیه پیام رایگان شما به اتمام رسیده است. ${lockText} دیگر می‌توانید پیام بعدی را ارسال کنید...`,
+              lockUntil: user.lockUntil,
+            },
             { status: 403 }
           );
         } else {
           const nextLockTime = new Date(now.getTime() + 2 * 60 * 60 * 1000);
           await prisma.user.update({
             where: { id: userId },
-            data: { lockUntil: nextLockTime }
+            data: { lockUntil: nextLockTime },
           });
 
           return NextResponse.json(
-            { 
-              error: "TEMPORARY_LOCKED", 
+            {
+              error: "TEMPORARY_LOCKED",
               code: "TEMPORARY_LOCKED",
-              message: `سهمیه ۱۰ پیام رایگان شما به اتمام رسیده است. 2 ساعت دیگر می‌توانید پیام بعدی را ارسال کنید.`,
-              lockUntil: nextLockTime
-            }, 
+              message: `سهمیه پیام رایگان شما به اتمام رسیده است. 2 ساعت دیگر می‌توانید پیام بعدی را ارسال کنید.`,
+              lockUntil: nextLockTime,
+            },
             { status: 403 }
           );
         }
@@ -265,7 +316,7 @@ export async function POST(req: Request) {
     }
 
     const formData = await req.formData();
-    const message = formData.get("message") as string || "";
+    const message = (formData.get("message") as string) || "";
     let conversationId = formData.get("conversationId") as string | null;
     const file = formData.get("file") as File | null;
     const audioFile = formData.get("audio") as File | null;
@@ -277,12 +328,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Message or file is required" }, { status: 400 });
     }
 
-    let audioUrl = null;
+    let audioUrl: string | null = null;
     let transcribedText = "";
     let fileExtractedText = "";
-    let fileImageUrl = null;
+    let imageDataUrl: string | null = null;
 
-    // ذخیره و ترجمه صوت با Whisper
     if (targetAudio && targetAudio.size > 0) {
       const bytes = await targetAudio.arrayBuffer();
       const buffer = Buffer.from(bytes);
@@ -308,9 +358,7 @@ export async function POST(req: Request) {
       } catch (transError: any) {
         console.error("❌ Whisper transcription error:", transError?.message || transError);
       }
-    } 
-    // پردازش فایل‌های پیوست (تصویر، PDF، Word، Excel)
-    else if (file && file.size > 0) {
+    } else if (file && file.size > 0) {
       const bytes = await file.arrayBuffer();
       const buffer = Buffer.from(bytes);
       const safeName = file.name.replace(/[^a-zA-Z0-9_.-]/g, "_");
@@ -319,29 +367,20 @@ export async function POST(req: Request) {
 
       try {
         await mkdir(uploadDir, { recursive: true });
-        const filePath = path.join(uploadDir, filename);
-        await writeFile(filePath, buffer);
-
-        if (file.type.startsWith("image/")) {
-          fileImageUrl = `/uploads/${filename}`;
-        } else if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
-          try {
-            const pdfParse = require("pdf-parse");
-            const pdfData = await pdfParse(buffer);
-            fileExtractedText = pdfData.text ? pdfData.text.slice(0, 4000) : "";
-          } catch (pdfErr) {
-            console.error("Error parsing PDF:", pdfErr);
-          }
-        } else if (file.name.endsWith(".docx") || file.type.includes("wordprocessingml")) {
-          try {
-            const docResult = await mammoth.extractRawText({ buffer });
-            fileExtractedText = docResult.value ? docResult.value.slice(0, 4000) : "";
-          } catch (docErr) {
-            console.error("Error parsing Word document:", docErr);
-          }
-        }
+        await writeFile(path.join(uploadDir, filename), buffer);
       } catch (fileErr) {
-        console.error("Error handling uploaded file:", fileErr);
+        console.error("Error saving uploaded file:", fileErr);
+      }
+
+      const isImage =
+        file.type.toLowerCase().startsWith("image/") ||
+        /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+
+      if (isImage) {
+        const mime = file.type && file.type.startsWith("image/") ? file.type : "image/jpeg";
+        imageDataUrl = `data:${mime};base64,${buffer.toString("base64")}`;
+      } else {
+        fileExtractedText = await extractDocumentText(file, buffer);
       }
     }
 
@@ -353,12 +392,14 @@ export async function POST(req: Request) {
         userMessageContent = message || "🎤 [پیام صوتی]";
       }
     } else if (file) {
-      if (fileImageUrl) {
-        userMessageContent = message ? `${message}\n\n[تصویر پیوست]` : "[تصویر پیوست]";
+      if (imageDataUrl) {
+        userMessageContent = message
+          ? `${message}\n\n[تصویر پیوست: ${file.name}]`
+          : `لطفاً این تصویر را بررسی و تحلیل کن (${file.name}).`;
       } else if (fileExtractedText) {
-        userMessageContent = message 
-          ? `${message}\n\n--- محتوای فایل پیوست (${file.name}) ---\n${fileExtractedText}` 
-          : `[محتوای فایل ${file.name}]:\n${fileExtractedText}`;
+        userMessageContent = message
+          ? `${message}\n\n--- محتوای فایل (${file.name}) ---\n${fileExtractedText}`
+          : `لطفاً محتوای این فایل (${file.name}) را بررسی و خلاصه/تحلیل کن:\n\n${fileExtractedText}`;
       } else {
         userMessageContent = message || `[فایل پیوست: ${file.name}]`;
       }
@@ -367,63 +408,85 @@ export async function POST(req: Request) {
     if (!conversationId) {
       const titleSource = transcribedText || message || (file ? `فایل: ${file.name}` : "گفتگوی جدید");
       const generatedTitle = titleSource.length > 20 ? titleSource.substring(0, 20) + "..." : titleSource;
-      
+
       const newConv = await prisma.conversation.create({
         data: { userId, title: generatedTitle },
       });
       conversationId = newConv.id;
     }
 
-    // ذخیره پیام کاربر
     await prisma.message.create({
-      data: { 
-        conversationId, 
-        sender: "user", 
+      data: {
+        conversationId,
+        sender: "user",
         content: userMessageContent,
         audioUrl: audioUrl,
       },
     });
 
-    // افزایش شمارنده پیام‌های کاربر در صورت نداشتن اشتراک فعال
     if (!hasActiveSubscription) {
       await prisma.user.update({
         where: { id: userId },
-        data: { messageCount: { increment: 1 } }
+        data: { messageCount: { increment: 1 } },
       });
     }
 
-    // دریافت تاریخچه پیام‌ها (فقط ۷ روز اخیر)
     const allMessages = await prisma.message.findMany({
-      where: { 
+      where: {
         conversationId,
-        createdAt: { gte: sevenDaysAgo }
+        createdAt: { gte: sevenDaysAgo },
       },
       orderBy: { createdAt: "asc" },
     });
 
     const previousMessages = allMessages.slice(-4);
-
-    const formattedHistory = previousMessages.map((m) => ({
-      role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
-      content: m.content,
-    }));
-
     const systemPromptText = getSystemPrompt(userTone);
 
-    // ارسال درخواست به Groq
-    const chatCompletion = await groq.chat.completions.create({
-      messages: [
-        {
-          role: "system",
-          content: systemPromptText,
-        },
-        ...formattedHistory,
-      ],
-      model: "openai/gpt-oss-120b",
-      temperature: 0.3, 
+    const formattedMessages: FormattedChatMessage[] = [
+      {
+        role: "system",
+        content: systemPromptText,
+      },
+    ];
+
+    previousMessages.forEach((m, index) => {
+      const isLastMessage = index === previousMessages.length - 1;
+      const role = m.sender === "user" ? ("user" as const) : ("assistant" as const);
+
+      if (isLastMessage && role === "user" && imageDataUrl) {
+        formattedMessages.push({
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: m.content || "این تصویر را تحلیل کن.",
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: imageDataUrl,
+              },
+            },
+          ],
+        });
+      } else {
+        formattedMessages.push({
+          role,
+          content: m.content,
+        });
+      }
     });
-    
-    const aiResponseText = chatCompletion.choices[0]?.message?.content || "متوجه شدم، کمی بیشتر توضیح می‌دهی؟";
+
+    const selectedModel = imageDataUrl ? VISION_MODEL : TEXT_MODEL;
+
+    const chatCompletion = await groq.chat.completions.create({
+      messages: formattedMessages as any,
+      model: selectedModel,
+      temperature: 0.3,
+    });
+
+    const aiResponseText =
+      chatCompletion.choices[0]?.message?.content || "متوجه شدم، کمی بیشتر توضیح می‌دهی؟";
 
     await prisma.message.create({
       data: { conversationId, sender: "assistant", content: aiResponseText },
@@ -434,12 +497,14 @@ export async function POST(req: Request) {
       data: { updatedAt: new Date() },
     });
 
-    return NextResponse.json({
-      conversationId,
-      response: aiResponseText,
-      transcribedText: transcribedText,
-    }, { status: 200 });
-
+    return NextResponse.json(
+      {
+        conversationId,
+        response: aiResponseText,
+        transcribedText: transcribedText,
+      },
+      { status: 200 }
+    );
   } catch (error: any) {
     console.error("Post chat error:", error);
     return NextResponse.json({ error: error.message || "Internal Server Error" }, { status: 500 });

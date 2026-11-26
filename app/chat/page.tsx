@@ -4,6 +4,11 @@ import { NavaLogo } from "@/app/components/NavaLogo";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { dictionary, Lang } from "@/lib/dictionary";
+import {
+  ALLOWED_CHAT_FILE_ACCEPT,
+  prepareChatAttachment,
+  buildChatFormData,
+} from "../src/lib/chatFileHandler";
 
 interface Message {
   role: "user" | "assistant";
@@ -24,15 +29,15 @@ const GREETING_MESSAGES = {
     "سلام! چقدر خوب که امروز هم اینجایی. امروز دلت می‌خواد درباره چه موضوعی با هم گپ بزنیم یا چه حس و حالی رو با هم مرور کنیم؟",
     "روزت بخیر و پر از آرامش! من اینجام تا بدون هیچ قضاوتی، به حرف‌ها، دغدغه‌ها یا حتی آرزوهای امروزت گوش بدم. از حال و هوات برام بگو.",
     "سلام دوست خوبم. امیدوارم روز فوق‌العاده‌ای رو شروع کرده باشی. هر فکری که توی سرته یا هر حالی که داری، من با تمام وجود آماده‌ام شنونده‌ات باشم.",
-    "سلام! خوش اومدی. بیا امروز رو با یک نفس عمیق و یک گفتگوی آروم با هم شروع کنیم. امروز چطور می‌تونم همراهت باشم؟"
+    "سلام! خوش اومدی. بیا امروز رو با یک نفس عمیق و یک گفتگوی آروم با هم شروع کنیم. امروز چطور می‌تونم همراهت باشم؟",
   ],
   en: [
     "Hello my dear friend. I am Nava; your companion and listener. How are you today? You can comfortably share anything on your mind with me.",
     "Hi there! So glad you're here today. What would you like to chat about or explore together today?",
     "Good day and wishing you peace! I'm here to listen to your thoughts, concerns, or dreams without any judgment. Tell me how you're feeling.",
     "Hello my good friend. I hope you're having a wonderful start to your day. Whatever is on your mind, I'm all ears.",
-    "Hi! Welcome. Let's start today with a deep breath and a calm chat. How can I accompany you today?"
-  ]
+    "Hi! Welcome. Let's start today with a deep breath and a calm chat. How can I accompany you today?",
+  ],
 };
 
 const getRandomGreeting = (currentLang: Lang): Message => {
@@ -40,7 +45,7 @@ const getRandomGreeting = (currentLang: Lang): Message => {
   const randomIndex = Math.floor(Math.random() * messages.length);
   return {
     role: "assistant",
-    content: messages[randomIndex]
+    content: messages[randomIndex],
   };
 };
 
@@ -72,11 +77,11 @@ const formatGregorianDate = (dateString: string) => {
   if (!dateString) return "";
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   }).format(date);
 };
 
@@ -85,13 +90,13 @@ const formatJalaliDate = (dateString: string, lang: Lang) => {
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return "";
   try {
-    return new Intl.DateTimeFormat(lang === 'fa' ? 'fa-IR' : 'en-US', {
-      ...(lang === 'fa' ? { calendar: 'persian' } : {}),
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+    return new Intl.DateTimeFormat(lang === "fa" ? "fa-IR" : "en-US", {
+      ...(lang === "fa" ? { calendar: "persian" } : {}),
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     }).format(date);
   } catch (e) {
     return "";
@@ -118,10 +123,10 @@ export default function ChatPage() {
   const [warningText, setWarningText] = useState("");
   const [showCreditModal, setShowCreditModal] = useState(false);
   const [modalMessage, setModalMessage] = useState("سهمیه پیام‌های رایگان شما به اتمام رسیده است.");
-  
+
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [hasSentFirstMessage, setHasSentFirstMessage] = useState(false);
-  
+
   const [remainingFreeMessages, setRemainingFreeMessages] = useState<number | null>(null);
   const [messages, setMessages] = useState<Message[]>([getRandomGreeting(lang)]);
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
@@ -130,7 +135,7 @@ export default function ChatPage() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
-  
+
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -138,12 +143,12 @@ export default function ChatPage() {
       setIsSidebarOpen(true);
     }
   }, []);
-  
+
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedFilePreviewUrl, setSelectedFilePreviewUrl] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
@@ -164,7 +169,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = "auto";
       textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 120)}px`;
     }
   }, [input]);
@@ -224,7 +229,7 @@ export default function ChatPage() {
   const handleExportPdf = () => {
     setIsReportMenuOpen(false);
     setIsHeaderMenuOpen(false);
-    const printWindow = window.open('', '_blank');
+    const printWindow = window.open("", "_blank");
     if (!printWindow) {
       alert("لطفاً اجازه باز شدن پنجره پاپ‌آپ را به مرورگر بدهید.");
       return;
@@ -232,7 +237,7 @@ export default function ChatPage() {
 
     const htmlContent = `
       <!DOCTYPE html>
-      <html lang="${lang}" dir="${lang === 'fa' ? 'rtl' : 'ltr'}">
+      <html lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}">
       <head>
         <meta charset="UTF-8">
         <title>گزارش گفتگو - دستیار نوا</title>
@@ -302,14 +307,18 @@ export default function ChatPage() {
         <div class="chat-container">
           <div class="header">
             <h1>گزارش گفتگو با دستیار هوشمند نوا</h1>
-            <p>تاریخ استخراج: ${new Date().toLocaleDateString(lang === 'fa' ? 'fa-IR' : 'en-US')}</p>
+            <p>تاریخ استخراج: ${new Date().toLocaleDateString(lang === "fa" ? "fa-IR" : "en-US")}</p>
           </div>
-          ${messages.map(m => `
+          ${messages
+            .map(
+              (m) => `
             <div class="message ${m.role}">
-              <div class="sender-name">${m.role === 'user' ? 'شما' : 'نوا'}</div>
+              <div class="sender-name">${m.role === "user" ? "شما" : "نوا"}</div>
               <div class="content">${m.content}</div>
             </div>
-          `).join('')}
+          `
+            )
+            .join("")}
         </div>
         <script>
           window.onload = function() { window.print(); }
@@ -328,7 +337,7 @@ export default function ChatPage() {
     const textContent = messages
       .map((m) => `${m.role === "user" ? "شما" : "نوا"}:\n${m.content}\n\n-----------------------------------\n`)
       .join("");
-    
+
     const blob = new Blob([textContent], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -344,19 +353,23 @@ export default function ChatPage() {
     const htmlContent = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
       <head><meta charset="utf-8"><title>Chat Export</title></head>
-      <body style="font-family: Tahoma, sans-serif; direction: ${lang === 'fa' ? 'rtl' : 'ltr'};">
+      <body style="font-family: Tahoma, sans-serif; direction: ${lang === "fa" ? "rtl" : "ltr"};">
         <h2 style="color: #0d9488; text-align: center;">خروجی گفتگو با دستیار نوا</h2>
-        ${messages.map(m => `
-          <div style="margin-bottom: 15px; padding: 12px; border-radius: 8px; background-color: ${m.role === 'user' ? '#e0f2f1' : '#f8fafc'}; border: 1px solid #cbd5e1;">
-            <strong style="color: ${m.role === 'user' ? '#0f766e' : '#334155'};">${m.role === 'user' ? 'شما:' : 'نوا:'}</strong>
+        ${messages
+          .map(
+            (m) => `
+          <div style="margin-bottom: 15px; padding: 12px; border-radius: 8px; background-color: ${m.role === "user" ? "#e0f2f1" : "#f8fafc"}; border: 1px solid #cbd5e1;">
+            <strong style="color: ${m.role === "user" ? "#0f766e" : "#334155"};">${m.role === "user" ? "شما:" : "نوا:"}</strong>
             <p style="white-space: pre-wrap; margin-top: 5px; color: #1e293b;">${m.content}</p>
           </div>
-        `).join('')}
+        `
+          )
+          .join("")}
       </body>
       </html>
     `;
 
-    const blob = new Blob(['\ufeff' + htmlContent], { type: "application/msword" });
+    const blob = new Blob(["\ufeff" + htmlContent], { type: "application/msword" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -373,11 +386,11 @@ export default function ChatPage() {
       const res = await fetch(`/api/ai/load-chat?conversationId=${id}`, {
         credentials: "include",
       });
-      
+
       if (res.ok) {
         const data = await res.json();
         setConversationId(data.conversationId);
-        
+
         if (data.messages && data.messages.length > 0) {
           const loadedMessages = data.messages.map((m: any) => ({
             role: m.sender === "user" ? ("user" as const) : ("assistant" as const),
@@ -396,7 +409,7 @@ export default function ChatPage() {
         setIsSidebarOpen(false);
       }
     }
-  };  
+  };
 
   const handleNewChat = () => {
     if (isLoading || isTranscribing) return;
@@ -421,14 +434,23 @@ export default function ChatPage() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      if (file.type.startsWith("image/")) {
-        const previewUrl = URL.createObjectURL(file);
-        setSelectedFilePreviewUrl(previewUrl);
-      } else {
-        setSelectedFilePreviewUrl(null);
+    const result = prepareChatAttachment(file, selectedFilePreviewUrl);
+
+    if (result.error) {
+      setSelectedFile(null);
+      setSelectedFilePreviewUrl(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
       }
+      if (file) {
+        alert(result.error);
+      }
+      return;
+    }
+
+    if (result.attachment) {
+      setSelectedFile(result.attachment.file);
+      setSelectedFilePreviewUrl(result.attachment.previewUrl);
     }
   };
 
@@ -536,11 +558,11 @@ export default function ChatPage() {
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      
-      let options = { mimeType: 'audio/webm' };
-      if (!MediaRecorder.isTypeSupported('audio/webm')) {
-        if (MediaRecorder.isTypeSupported('audio/mp4')) {
-          options = { mimeType: 'audio/mp4' };
+
+      let options = { mimeType: "audio/webm" };
+      if (!MediaRecorder.isTypeSupported("audio/webm")) {
+        if (MediaRecorder.isTypeSupported("audio/mp4")) {
+          options = { mimeType: "audio/mp4" };
         } else {
           options = {} as any;
         }
@@ -556,10 +578,10 @@ export default function ChatPage() {
       };
 
       mediaRecorderRef.current.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: mediaRecorderRef.current?.mimeType || 'audio/webm' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: mediaRecorderRef.current?.mimeType || "audio/webm" });
         const audioFile = new File([audioBlob], `voice-${Date.now()}.webm`, { type: audioBlob.type });
-        
-        stream.getTracks().forEach(track => track.stop());
+
+        stream.getTracks().forEach((track) => track.stop());
 
         checkFirstMessagePrivacyTrigger();
         await transcribeAudioToServer(audioFile);
@@ -649,7 +671,7 @@ export default function ChatPage() {
           return [
             ...filtered,
             { role: "user", content: transcript },
-            { role: "assistant", content: assistantResponse }
+            { role: "assistant", content: assistantResponse },
           ];
         });
 
@@ -684,9 +706,9 @@ export default function ChatPage() {
     setIsLoggingOut(true);
 
     try {
-      await fetch("/api/auth/logout", { 
-        method: "POST", 
-        credentials: "include" 
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
       });
     } catch (error) {
       console.error("Logout failed:", error);
@@ -706,36 +728,30 @@ export default function ChatPage() {
 
     const userMessageText = input.trim();
     const fileToSend = selectedFile;
-    
+
     setMessages((prev) => [
       ...prev,
-      { role: "user", content: userMessageText || "📎 ارسال فایل پیوست" },
-      { role: "assistant", content: "typing-indicator" }
+      { role: "user", content: userMessageText || "📎 ارسال فایل پیوست", attachmentName: fileToSend?.name },
+      { role: "assistant", content: "typing-indicator" },
     ]);
 
     setIsLoading(true);
     setInput("");
     clearSelectedFile();
     if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = "auto";
     }
 
     const activeConvId = conversationId;
 
     try {
-      const formData = new FormData();
-      if (userMessageText) {
-        formData.append("message", userMessageText);
-      }
-      if (activeConvId) {
-        formData.append("conversationId", activeConvId);
-      }
-      if (fileToSend) {
-        formData.append("file", fileToSend);
-      }
-
       const savedTone = localStorage.getItem("nava_tone") || "friendly";
-      formData.append("tone", savedTone);
+      const formData = buildChatFormData({
+        message: userMessageText,
+        conversationId: activeConvId,
+        file: fileToSend,
+        tone: savedTone,
+      });
 
       const res = await fetch("/api/ai/chat/", {
         method: "POST",
@@ -748,7 +764,7 @@ export default function ChatPage() {
       try {
         data = JSON.parse(responseText);
       } catch (e) {}
-      
+
       if (res.status === 403 || data?.error === "LIMIT_EXCEEDED" || data?.code === "TEMPORARY_LOCKED") {
         setShowCreditModal(true);
         setModalMessage(data?.message || t("outOfQuota"));
@@ -774,7 +790,7 @@ export default function ChatPage() {
         if (!activeConvId && data?.conversationId) {
           setConversationId(data.conversationId);
         }
-        
+
         const assistantResponse = data?.response || data?.text || data?.message || "پاسخی دریافت نشد.";
 
         setMessages((prev) => {
@@ -804,17 +820,16 @@ export default function ChatPage() {
   const isDark = theme === "dark";
 
   return (
-    <div dir={lang === 'fa' ? 'rtl' : 'ltr'} className={`flex h-[100dvh] w-screen font-sans overflow-hidden ${isDark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-800"}`}>
-      
+    <div dir={lang === "fa" ? "rtl" : "ltr"} className={`flex h-[100dvh] w-screen font-sans overflow-hidden ${isDark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-800"}`}>
       {isSidebarOpen && (
-        <div 
-          onClick={() => setIsSidebarOpen(false)} 
+        <div
+          onClick={() => setIsSidebarOpen(false)}
           className="fixed inset-0 bg-black/50 z-30 md:hidden backdrop-blur-xs transition-opacity"
         />
       )}
 
       {/* سایدبار */}
-      <aside className={`fixed md:relative inset-y-0 right-0 z-40 ${isSidebarOpen ? 'w-72 translate-x-0' : 'w-0 translate-x-full md:translate-x-0 md:w-72'} transition-all duration-300 ${isDark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"} border-l flex flex-col shrink-0 overflow-hidden`}>
+      <aside className={`fixed md:relative inset-y-0 right-0 z-40 ${isSidebarOpen ? "w-72 translate-x-0" : "w-0 translate-x-full md:translate-x-0 md:w-72"} transition-all duration-300 ${isDark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"} border-l flex flex-col shrink-0 overflow-hidden`}>
         <div className={`p-4 border-b ${isDark ? "border-slate-800" : "border-slate-200"} flex flex-col gap-3 shrink-0`}>
           <div className="flex items-center justify-between">
             <span className={`font-bold text-sm ${isDark ? "text-slate-200" : "text-slate-700"}`}>{t("chatHistory")}</span>
@@ -848,7 +863,9 @@ export default function ChatPage() {
                   className={`w-full text-right px-3 py-2.5 rounded-xl text-xs transition-all cursor-pointer flex flex-col gap-1 group relative ${
                     conversationId === conv.id
                       ? "bg-teal-500/15 text-teal-500 border border-teal-500/30 font-bold"
-                      : isDark ? "text-slate-400 hover:bg-slate-800 hover:text-slate-200" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      : isDark
+                      ? "text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                   }`}
                 >
                   {editingId === conv.id ? (
@@ -859,8 +876,8 @@ export default function ChatPage() {
                         onChange={(e) => setEditTitleText(e.target.value)}
                         autoFocus
                         onKeyDown={(e) => {
-                          if (e.key === 'Enter') saveTitle(conv.id);
-                          if (e.key === 'Escape') setEditingId(null);
+                          if (e.key === "Enter") saveTitle(conv.id);
+                          if (e.key === "Escape") setEditingId(null);
                         }}
                         className={`w-full ${isDark ? "bg-slate-950 text-slate-100 border-teal-500" : "bg-white text-slate-800 border-teal-500"} border px-2 py-1 rounded text-xs outline-none`}
                       />
@@ -889,16 +906,16 @@ export default function ChatPage() {
           </div>
         </div>
       </aside>
-      
+
       {/* صفحه اصلی */}
       <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden relative min-w-0">
-        
         {/* هدر */}
         <header className={`flex items-center justify-between px-4 md:px-6 py-3.5 ${isDark ? "bg-slate-900/80 border-slate-800" : "bg-white/80 border-slate-200"} backdrop-blur-xl border-b shrink-0 z-20`}>
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className={`p-2 rounded-xl ${isDark ? "bg-slate-800/60 text-slate-300" : "bg-slate-100 text-slate-600"} cursor-pointer`}>
+              className={`p-2 rounded-xl ${isDark ? "bg-slate-800/60 text-slate-300" : "bg-slate-100 text-slate-600"} cursor-pointer`}
+            >
               ☰
             </button>
             <div className="flex items-center gap-2">
@@ -908,7 +925,6 @@ export default function ChatPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            
             {/* منوی گزارش‌ها */}
             <div className="relative hidden md:block" ref={reportMenuRef}>
               <button
@@ -936,7 +952,7 @@ export default function ChatPage() {
 
             {/* دکمه تنظیمات */}
             <button
-              onClick={() => router.push('/settings')}
+              onClick={() => router.push("/settings")}
               className={`p-2 rounded-xl ${isDark ? "bg-slate-800/60 text-slate-300 hover:text-teal-400" : "bg-slate-100 text-slate-700 hover:text-teal-600"} text-xs cursor-pointer transition-all`}
               title="تنظیمات"
             >
@@ -967,7 +983,6 @@ export default function ChatPage() {
                 </div>
               )}
             </div>
-
           </div>
         </header>
 
@@ -1008,7 +1023,15 @@ export default function ChatPage() {
                   {msg.content === "typing-indicator" ? (
                     <TypingIndicator isDark={isDark} />
                   ) : (
-                    <div className="whitespace-pre-wrap">{msg.content}</div>
+                    <>
+                      {msg.attachmentName && (
+                        <div className="text-[11px] opacity-85 mb-1.5 flex items-center gap-1">
+                          <span>📎</span>
+                          <span className="truncate">{msg.attachmentName}</span>
+                        </div>
+                      )}
+                      <div className="whitespace-pre-wrap">{msg.content}</div>
+                    </>
                   )}
                 </div>
 
@@ -1026,7 +1049,6 @@ export default function ChatPage() {
         {/* بخش ارسال پیام */}
         <div className={`p-3 md:p-4 ${isDark ? "bg-slate-900/90 border-slate-800" : "bg-white/90 border-slate-200"} border-t backdrop-blur-xl shrink-0`}>
           <form onSubmit={handleSubmit} className="max-w-3xl mx-auto flex flex-col gap-2">
-            
             {selectedFile && (
               <div className={`flex items-center justify-between p-2 rounded-xl text-xs ${isDark ? "bg-slate-800 border-slate-700" : "bg-slate-200 border-slate-300"} border`}>
                 <div className="flex items-center gap-2 truncate">
@@ -1048,14 +1070,14 @@ export default function ChatPage() {
             )}
 
             <div className={`flex items-end gap-2 ${isDark ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"} border rounded-2xl px-3 py-2.5 focus-within:border-teal-500 transition-all`}>
-              
               <input
                 type="file"
                 ref={fileInputRef}
+                accept={ALLOWED_CHAT_FILE_ACCEPT}
                 onChange={handleFileChange}
                 className="hidden"
               />
-              
+
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -1071,7 +1093,7 @@ export default function ChatPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
                     handleSubmit(e);
                   }
@@ -1114,7 +1136,6 @@ export default function ChatPage() {
             )}
           </form>
         </div>
-
       </div>
 
       {/* مودال حریم خصوصی */}
@@ -1156,7 +1177,6 @@ export default function ChatPage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }
